@@ -28,3 +28,37 @@ imprimir_lista([[X, Y, Z] | Resto]) :-
 puentes(M, B, Ps) :-
     findall(P, (en_mazo(P, _), compatibles(M, P), compatibles(P, B)), Cruda),
     sort(Cruda, Ps).
+
+% cadena_minima(+X, +Y, -Cadena)
+% Encuentra un camino mínimo de X a Y mediante búsqueda en anchura.
+cadena_minima(X, Y, [X]) :-
+    X == Y.
+cadena_minima(X, Y, Cadena) :-
+    X \== Y,
+    findall(Nombre, mostro(Nombre, _, _, _), NombresCrudos),
+    sort(NombresCrudos, Catalogo),
+    memberchk(X, Catalogo),
+    memberchk(Y, Catalogo),
+    busqueda_anchura([[X]], Y, Catalogo, [X], CaminoInverso),
+    reverse(CaminoInverso, Cadena).
+
+% La cola contiene caminos invertidos y Visitados incluye nodos ya encolados.
+busqueda_anchura([[Actual|CaminoInverso]|Cola], Destino, Catalogo,
+                 Visitados, Camino) :-
+    (   Actual == Destino
+    ->  Camino = [Actual|CaminoInverso]
+    ;   findall(Siguiente,
+                ( member(Siguiente, Catalogo),
+                  compatibles(Actual, Siguiente),
+                  \+ memberchk(Siguiente, Visitados)
+                ),
+                SiguientesCrudos),
+        sort(SiguientesCrudos, Siguientes),
+        findall([Siguiente,Actual|CaminoInverso],
+                member(Siguiente, Siguientes),
+                CaminosNuevos),
+        append(Cola, CaminosNuevos, ColaNueva),
+        append(Visitados, Siguientes, VisitadosNuevos),
+        busqueda_anchura(ColaNueva, Destino, Catalogo,
+                         VisitadosNuevos, Camino)
+    ).
