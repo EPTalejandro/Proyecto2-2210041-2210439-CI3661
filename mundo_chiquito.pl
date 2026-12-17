@@ -1,5 +1,9 @@
 :- ensure_loaded('mazos/mitakihara.pl').
 
+%compatibles(A,B)
+Verdadero si A y B son compatibles
+compatibles(A,B) :- mostro(A,X,Y,Z),mostro(B,J,K,L),A\=B,((X == J, Y \= K, Z \= L);(X \= J, Y == K, Z \= L);(X \= J, Y \= K, Z == L)).
+
 % terna(?M, ?P, ?B)
 % Verdadero si M está en la mano, P está en el mazo y es compatible con M, y B está en el mazo y es compatible con P.
 terna(M, P, B) :-
