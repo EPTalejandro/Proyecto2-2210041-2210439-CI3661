@@ -1,17 +1,41 @@
 :- ensure_loaded('mazos/mitakihara.pl').
 
-%compatibles(A,B)
-Verdadero si A y B son compatibles
-compatibles(A,B) :- mostro(A,X,Y,Z),mostro(B,J,K,L),A\=B,((X == J, Y \= K, Z \= L);(X \= J, Y == K, Z \= L);(X \= J, Y \= K, Z == L)).
-
 % terna(?M, ?P, ?B)
 % Verdadero si M está en la mano, P está en el mazo y es compatible con M, y B está en el mazo y es compatible con P.
 terna(M, P, B) :-
     en_mano(M),
+    mostro(M, _, _, _),
     en_mazo(P, _),
     compatibles(M, P),
     en_mazo(B, _),
     compatibles(P, B).
+
+% compatibles(?A, ?B)
+% Dos mostros son compatibles si comparten exactamente una característica y son distintos.
+compatibles(A, B) :-
+    mostro(A, NivelA, AtributoA, PoderA),
+    mostro(B, NivelB, AtributoB, PoderB),
+    A \== B,
+    exactamente_una_caracteristica(
+        NivelA, AtributoA, PoderA,
+        NivelB, AtributoB, PoderB
+    ).
+
+exactamente_una_caracteristica(NivelA, AtributoA, PoderA,
+                               NivelB, AtributoB, PoderB) :-
+    NivelA == NivelB,
+    AtributoA \== AtributoB,
+    PoderA \== PoderB.
+exactamente_una_caracteristica(NivelA, AtributoA, PoderA,
+                               NivelB, AtributoB, PoderB) :-
+    NivelA \== NivelB,
+    AtributoA == AtributoB,
+    PoderA \== PoderB.
+exactamente_una_caracteristica(NivelA, AtributoA, PoderA,
+                               NivelB, AtributoB, PoderB) :-
+    NivelA \== NivelB,
+    AtributoA \== AtributoB,
+    PoderA == PoderB.
 
 % mundo_chiquito
 % Imprime todas las ternas válidas posibles, una por línea, separadas por un espacio, sin repetidos y en orden lexicográfico. Siempre tiene éxito.
