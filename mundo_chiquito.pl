@@ -63,16 +63,18 @@ puentes(M, B, Ps) :-
 
 % cadena_minima(+X, +Y, -Cadena)
 % Encuentra un camino minimo de X a Y mediante búsqueda en anchura.
-cadena_minima(X, Y, [X]) :-
-    X == Y.
 cadena_minima(X, Y, Cadena) :-
-    X \== Y,
-    findall(Nombre, mostro(Nombre, _, _, _), NombresCrudos),
-    sort(NombresCrudos, Catalogo),
-    memberchk(X, Catalogo),
-    memberchk(Y, Catalogo),
-    busqueda_anchura([[X]], Y, Catalogo, [X], CaminoInverso),
-    reverse(CaminoInverso, Cadena).
+    (   X == Y
+    ->  nonvar(X),
+        once(mostro(X, _, _, _)),
+        Cadena = [X]
+    ;   findall(Nombre, mostro(Nombre, _, _, _), NombresCrudos),
+        sort(NombresCrudos, Catalogo),
+        memberchk(X, Catalogo),
+        memberchk(Y, Catalogo),
+        busqueda_anchura([[X]], Y, Catalogo, [X], CaminoInverso),
+        reverse(CaminoInverso, Cadena)
+    ).
 
 % La cola contiene caminos invertidos y Visitados incluye nodos ya encolados.
 busqueda_anchura([[Actual|CaminoInverso]|Cola], Destino, Catalogo,
@@ -220,10 +222,19 @@ cumple_condicion(Nivel, Atributo, Poder, Izquierda o Derecha) :-
     ;   cumple_condicion(Nivel, Atributo, Poder, Derecha)
     ).
 cumple_condicion(Nivel, Atributo, Poder, Condicion) :-
+    nonvar(Condicion),
     Condicion =.. [Operador, Caracteristica, Valor],
-    memberchk(Operador, [=, \=, <, >, =<, >=]),
     valor_caracteristica(Caracteristica, Nivel, Atributo, Poder, Actual),
-    call(Operador, Actual, Valor).
+    evaluar_comparacion(Operador, Actual, Valor).
+
+evaluar_comparacion(Operador, Actual, Valor) :-
+    (   memberchk(Operador, [<, >, =<, >=])
+    ->  number(Actual),
+        number(Valor),
+        call(Operador, Actual, Valor)
+    ;   memberchk(Operador, [=, \=]),
+        call(Operador, Actual, Valor)
+    ).
 
 valor_caracteristica(nivel, Nivel, _, _, Nivel).
 valor_caracteristica(atributo, _, Atributo, _, Atributo).

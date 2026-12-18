@@ -7,3 +7,5 @@ Redaccion de los ADR bajo la guia del autor
 Se utilizó Copilot para poder cubrir completamente los casos de errores en el mazo, también se usó para completar la parte de consultas.
 
 Gemini web ayudo a crear el mazo propio
+
+Archivo de pruebas.pl generado por copilot.

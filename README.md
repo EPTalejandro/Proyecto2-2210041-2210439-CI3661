@@ -29,5 +29,5 @@ Cargar un mazo y ejecutar una consulta:
 Ejecutar las pruebas:
 
 ```sh
-swipl -g run_tests -t halt pruebas_proyecto2.pl
+swipl -g run_tests -t halt pruebas.pl
 ```
