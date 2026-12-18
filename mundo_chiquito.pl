@@ -1,3 +1,4 @@
+:- dynamic mostro/4, conjuro/1, en_mazo/2, en_mano/1.
 :- ensure_loaded('mazos/mitakihara.pl').
 
 % terna(?M, ?P, ?B)
@@ -137,3 +138,61 @@ carta_catalogo(Nombre) :-
     mostro(Nombre, _, _, _).
 carta_catalogo(Nombre) :-
     conjuro(Nombre).
+
+% cargar_mazo(+Archivo)
+% Reemplaza la base de cartas actual con los hechos del archivo indicado.
+cargar_mazo(Archivo) :-
+    retractall(mostro(_, _, _, _)),
+    retractall(conjuro(_)),
+    retractall(en_mazo(_, _)),
+    retractall(en_mano(_)),
+    setup_call_cleanup(
+        open(Archivo, read, Stream, [encoding(utf8)]),
+        leer_hechos_mazo(Stream),
+        close(Stream)
+    ).
+
+leer_hechos_mazo(Stream) :-
+    read(Stream, Hecho),
+    (   Hecho == end_of_file
+    ->  true
+    ;   validar_hecho_mazo(Hecho),
+        assertz(Hecho),
+        leer_hechos_mazo(Stream)
+    ).
+
+validar_hecho_mazo(Hecho) :-
+    (   nonvar(Hecho),
+        functor(Hecho, Nombre, Aridad),
+        memberchk(Nombre/Aridad,
+                  [mostro/4, conjuro/1, en_mazo/2, en_mano/1])
+    ->  true
+    ;   throw(error(domain_error(hecho_de_mazo, Hecho), cargar_mazo/1))
+    ).
+
+% guardar_mazo(+Archivo)
+% Escribe los hechos actuales para que puedan volver a cargarse sin pérdida.
+guardar_mazo(Archivo) :-
+    findall(Hecho, hecho_mazo(Hecho), Hechos),
+    setup_call_cleanup(
+        open(Archivo, write, Stream, [encoding(utf8)]),
+        escribir_hechos_mazo(Stream, Hechos),
+        close(Stream)
+    ).
+
+hecho_mazo(mostro(Nombre, Nivel, Atributo, Poder)) :-
+    mostro(Nombre, Nivel, Atributo, Poder).
+hecho_mazo(conjuro(Nombre)) :-
+    conjuro(Nombre).
+hecho_mazo(en_mazo(Nombre, Copias)) :-
+    en_mazo(Nombre, Copias).
+hecho_mazo(en_mano(Nombre)) :-
+    en_mano(Nombre).
+
+escribir_hechos_mazo(Stream, Hechos) :-
+    (   Hechos = []
+    ->  true
+    ;   Hechos = [Hecho|Resto],
+        write_term(Stream, Hecho, [quoted(true), fullstop(true), nl(true)]),
+        escribir_hechos_mazo(Stream, Resto)
+    ).
