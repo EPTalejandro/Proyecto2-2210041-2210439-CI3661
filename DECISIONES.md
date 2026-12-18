@@ -30,7 +30,7 @@ Se eligió la **Opción 3** (`findall/3` + `sort/2` + recorrido recursivo con `i
 
 En cuanto al **manejo de copias**, la regla `terna(M, P, B)` lo resuelve estructuralmente sin necesidad de llevar contadores explícitos:
 * **Entre `P` y `B`:** `compatibles(P, B)` exige `P \= B`, garantizando que nunca se intente usar la misma carta del mazo como puente y como objetivo al mismo tiempo.
-* **Entre `M` y `B`:** Al consultar `en_mano(M)` y `en_mazo(B, _)` de forma independiente, Prolog permite que `M` y `B` compartan nombre solo cuando existe al menos una copia de esa carta en la mano y otra registrada en el mazo[cite: 2]. Si la carta solo estuviera en la mano, `en_mazo(B, _)` falla para `B = M`.
+* **Entre `M` y `B`:** Al consultar `en_mano(M)` y `en_mazo(B, _)` de forma independiente, Prolog permite que `M` y `B` compartan nombre solo cuando existe al menos una copia de esa carta en la mano y otra registrada en el mazo. Si la carta solo estuviera en la mano, `en_mazo(B, _)` falla para `B = M`.
 
 ### Consecuencias
 * **Positivas:** Se garantiza una salida determinista, limpia, ordenada alfabéticamente y libre de repetidos incluso ante archivos de mazo con hechos redundantes. Asimismo, `mundo_chiquito/0` siempre termina con éxito (`true`), incluso con mazos sin jugadas.
@@ -75,3 +75,37 @@ Estas negaciones se aplican después de obtener los valores desde hechos del cat
 ### Consecuencias
 * **Positivas:** Se devuelven todos los tipos de error en una sola lista, ordenada y sin términos duplicados. Un mazo sin errores produce `[]`, y `mazo_valido/0` puede definirse directamente comprobando `errores_mazo([])`.
 * **Negativas:** La lista completa se mantiene en memoria, y la validación presupone que los hechos actuales constituyen toda la base conocida al momento de llamar a `errores_mazo/1`.
+
+## ADR-03: Precedencia y análisis de las consultas en español
+
+* **Autor:** Carlos Bisogno
+* **Estado:** Aceptada
+* **Predicados involucrados:** `leer_consulta/2`, `consulta//1`, `condicion_o//1`, `condicion_y//1`, `condicion_no//1`, `cartas/2`
+
+### Contexto
+`leer_consulta/2` debe reconocer consultas en español y convertir sus condiciones al mismo tipo de término que recibe `cartas/2`. Las condiciones pueden combinarse con `no`, `y` y `o`; la negación debe ligar más fuerte que la conjunción, y la conjunción más fuerte que la disyunción. La gramática no necesita admitir paréntesis.
+
+El analizador también debe tolerar mayúsculas, espacios adicionales y las formas `cuántas` y `cuantas`. Una gramática recursiva por la izquierda no es apropiada para el análisis descendente de `phrase/2`, porque puede entrar en recursión antes de consumir tokens.
+
+### Opciones consideradas
+
+1. **Analizar directamente los caracteres del texto con una DCG:**
+   * *Ventajas:* La DCG trabajaría directamente sobre la cadena y podría reconocer el texto sin una fase previa de tokenización.
+   * *Desventajas:* La gramática tendría que resolver allí mismo los espacios, las mayúsculas, los números y las variantes con tilde, haciendo más complejas las reglas.
+
+2. **Normalizar y tokenizar el texto, y luego analizar los tokens con una DCG por niveles de precedencia:**
+   * *Ventajas:* La DCG trabaja con palabras y números ya normalizados; separar disyunción, conjunción, negación y condiciones simples refleja directamente la precedencia requerida.
+   * *Desventajas:* Requiere una etapa de conversión de texto a tokens antes de llamar a `phrase/2`.
+
+3. **Usar una sola regla recursiva para combinar condiciones de izquierda a derecha:**
+   * *Ventajas:* La gramática tendría menos niveles.
+   * *Desventajas:* No expresaría de forma fiable la precedencia de `no`, `y` y `o`; si la regla es recursiva por la izquierda, `phrase/2` no avanzaría en la entrada antes de volver a llamarse.
+
+### Decisión
+Se eligió la **Opción 2**. `leer_consulta/2` convierte el texto a minúsculas, separa las palabras con `split_string/4` y convierte cada token numérico a número. Después, `phrase/2` analiza la lista completa de tokens con la DCG.
+
+La precedencia se representa mediante niveles separados: `condicion_o//1` combina expresiones de `condicion_y//1`; esta combina expresiones de `condicion_no//1`; y la negación se aplica antes de las condiciones simples. Así, por ejemplo, `nivel 1 o nivel 2 y atributo luz` produce `nivel = 1 o (nivel = 2 y atributo = luz)`, coincidiendo con los operadores declarados `no` (900), `y` (950) y `o` (960). Las reglas recursivas consumen primero el token `o`, `y` o `no` antes de continuar, por lo que no hay recursión por la izquierda. `phrase/2` exige consumir toda la entrada y `once/1` devuelve una única interpretación.
+
+### Consecuencias
+* **Positivas:** La precedencia se mantiene explícita, la DCG produce términos directamente utilizables por `cartas/2` y las variantes de mayúsculas, espacios y tilde se manejan antes del análisis.
+* **Negativas:** La gramática reconoce únicamente las formas y palabras definidas; agregar sintaxis como paréntesis requiere extender sus reglas y probar de nuevo la precedencia.

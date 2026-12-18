@@ -1,4 +1,7 @@
 :- dynamic mostro/4, conjuro/1, en_mazo/2, en_mano/1.
+:- op(900, fy, no).
+:- op(950, xfy, y).
+:- op(960, xfy, o).
 :- ensure_loaded('mazos/mitakihara.pl').
 
 % terna(?M, ?P, ?B)
@@ -196,3 +199,118 @@ escribir_hechos_mazo(Stream, Hechos) :-
         write_term(Stream, Hecho, [quoted(true), fullstop(true), nl(true)]),
         escribir_hechos_mazo(Stream, Resto)
     ).
+
+% cartas(+Condicion, -Nombres)
+% Devuelve ordenados y sin repeticiones los mostros que cumplen la condición.
+cartas(Condicion, Nombres) :-
+    findall(Nombre,
+            ( mostro(Nombre, Nivel, Atributo, Poder),
+              cumple_condicion(Nivel, Atributo, Poder, Condicion)
+            ),
+            NombresCrudos),
+    sort(NombresCrudos, Nombres).
+
+cumple_condicion(Nivel, Atributo, Poder, no(Condicion)) :-
+    \+ cumple_condicion(Nivel, Atributo, Poder, Condicion).
+cumple_condicion(Nivel, Atributo, Poder, Izquierda y Derecha) :-
+    cumple_condicion(Nivel, Atributo, Poder, Izquierda),
+    cumple_condicion(Nivel, Atributo, Poder, Derecha).
+cumple_condicion(Nivel, Atributo, Poder, Izquierda o Derecha) :-
+    (   cumple_condicion(Nivel, Atributo, Poder, Izquierda)
+    ;   cumple_condicion(Nivel, Atributo, Poder, Derecha)
+    ).
+cumple_condicion(Nivel, Atributo, Poder, Condicion) :-
+    Condicion =.. [Operador, Caracteristica, Valor],
+    memberchk(Operador, [=, \=, <, >, =<, >=]),
+    valor_caracteristica(Caracteristica, Nivel, Atributo, Poder, Actual),
+    call(Operador, Actual, Valor).
+
+valor_caracteristica(nivel, Nivel, _, _, Nivel).
+valor_caracteristica(atributo, _, Atributo, _, Atributo).
+valor_caracteristica(poder, _, _, Poder, Poder).
+
+% leer_consulta(+Texto, -Consulta)
+% Analiza consultas en español mediante una DCG sobre tokens normalizados.
+leer_consulta(Texto, Consulta) :-
+    string_lower(Texto, Minusculas),
+    split_string(Minusculas, " \t\n\r", " \t\n\r", Palabras),
+    convertir_tokens(Palabras, Tokens),
+    once(phrase(consulta(Consulta), Tokens)).
+
+convertir_tokens([], []).
+convertir_tokens([Palabra|Palabras], [Token|Tokens]) :-
+    (   number_string(Numero, Palabra)
+    ->  Token = Numero
+    ;   atom_string(Token, Palabra)
+    ),
+    convertir_tokens(Palabras, Tokens).
+
+consulta(ternas(Nombre)) -->
+    [ternas, con],
+    nombre_carta(Nombre).
+consulta(puentes(Desde, Hasta)) -->
+    [puentes, de],
+    nombre_carta(Desde),
+    [a],
+    nombre_carta(Hasta).
+consulta(cadena(Desde, Hasta)) -->
+    [cadena, de],
+    nombre_carta(Desde),
+    [a],
+    nombre_carta(Hasta).
+consulta(cartas(Condicion)) -->
+    [cartas, con],
+    condicion(Condicion).
+consulta(cuantas(Condicion)) -->
+    [cuantas, cartas, con],
+    condicion(Condicion).
+consulta(cuantas(Condicion)) -->
+    [cuántas, cartas, con],
+    condicion(Condicion).
+
+nombre_carta(Nombre) -->
+    [Nombre],
+    { atom(Nombre) }.
+
+condicion(Condicion) -->
+    condicion_o(Condicion).
+
+condicion_o(Izquierda o Derecha) -->
+    condicion_y(Izquierda),
+    [o],
+    condicion_o(Derecha).
+condicion_o(Condicion) -->
+    condicion_y(Condicion).
+
+condicion_y(Izquierda y Derecha) -->
+    condicion_no(Izquierda),
+    [y],
+    condicion_y(Derecha).
+condicion_y(Condicion) -->
+    condicion_no(Condicion).
+
+condicion_no(no Condicion) -->
+    [no],
+    condicion_no(Condicion).
+condicion_no(Condicion) -->
+    condicion_simple(Condicion).
+
+condicion_simple(Caracteristica > Valor) -->
+    caracteristica(Caracteristica),
+    [mayor, que],
+    valor_condicion(Valor).
+condicion_simple(Caracteristica < Valor) -->
+    caracteristica(Caracteristica),
+    [menor, que],
+    valor_condicion(Valor).
+condicion_simple(Caracteristica = Valor) -->
+    caracteristica(Caracteristica),
+    valor_condicion(Valor).
+
+caracteristica(nivel) --> [nivel].
+caracteristica(atributo) --> [atributo].
+caracteristica(poder) --> [poder].
+
+valor_condicion(Valor) -->
+    [Valor],
+    { atom(Valor) ; number(Valor) }.
